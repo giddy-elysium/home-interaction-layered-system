@@ -1,4 +1,4 @@
-﻿<Application x:Class="PCHealth.App.App"
+<Application x:Class="PCHealth.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ThemeMode="System"
@@ -13,6 +13,7 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Fill" Value="{DynamicResource TextFillColorTertiaryBrush}" />
             <Style.Triggers>
+                <Trigger Property="Tag" Value="Info"><Setter Property="Fill" Value="{DynamicResource AccentFillColorDefaultBrush}" /></Trigger>
                 <Trigger Property="Tag" Value="Ok"><Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" /></Trigger>
                 <Trigger Property="Tag" Value="Good"><Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" /></Trigger>
                 <Trigger Property="Tag" Value="Warning"><Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" /></Trigger>

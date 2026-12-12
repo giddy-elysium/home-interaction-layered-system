@@ -27,7 +27,17 @@ public sealed record PhysicalDiskInfo(
     MediaKind MediaKind,
     long SizeBytes,
     DiskHealth Health,
-    string? FirmwareVersion = null);
+    string? FirmwareVersion = null,
+    string? SerialNumber = null)
+{
+    /// <summary>
+    /// Stable identity for history. Disk numbers can change when drives are added or moved,
+    /// and two identical models (like two "SATA3 240GB SSD") only differ by serial number.
+    /// </summary>
+    public string Key => string.IsNullOrWhiteSpace(SerialNumber)
+        ? $"{FriendlyName}#{DiskNumber}"
+        : $"{FriendlyName}|{SerialNumber.Trim()}";
+}
 
 public sealed record VolumeInfo(
     char DriveLetter,
@@ -57,6 +67,17 @@ public static class MediaKindExtensions
         MediaKind.OtherSsd => "SSD",
         MediaKind.Usb => "USB drive",
         _ => "Unknown type",
+    };
+
+    /// <summary>With the right article for how it's said aloud: "an NVMe SSD", "a SATA SSD", "an HDD".</summary>
+    public static string WithArticle(this MediaKind kind) => kind switch
+    {
+        MediaKind.Hdd => "an HDD",
+        MediaKind.SataSsd => "a SATA SSD",
+        MediaKind.NvmeSsd => "an NVMe SSD",
+        MediaKind.OtherSsd => "an SSD",
+        MediaKind.Usb => "a USB drive",
+        _ => "an unknown type of drive",
     };
 
     public static bool IsSsd(this MediaKind kind) =>

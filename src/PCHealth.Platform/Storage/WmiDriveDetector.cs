@@ -62,13 +62,14 @@ public sealed class WmiDriveDetector : IDriveDetector
         return result.OrderBy(v => v.DriveLetter).ToList();
     }
 
-    private static Dictionary<int, PhysicalDiskInfo> QueryPhysicalDisks()
+    /// <summary>Every physical disk, keyed by disk number (includes disks with no drive letter).</summary>
+    public static Dictionary<int, PhysicalDiskInfo> QueryPhysicalDisks()
     {
         var disks = new Dictionary<int, PhysicalDiskInfo>();
         try
         {
             using var searcher = new ManagementObjectSearcher(StorageNamespace,
-                "SELECT DeviceId, FriendlyName, MediaType, BusType, HealthStatus, Size, FirmwareVersion FROM MSFT_PhysicalDisk");
+                "SELECT DeviceId, FriendlyName, MediaType, BusType, HealthStatus, Size, FirmwareVersion, SerialNumber FROM MSFT_PhysicalDisk");
             foreach (ManagementObject d in searcher.Get())
             {
                 using (d)
@@ -80,7 +81,8 @@ public sealed class WmiDriveDetector : IDriveDetector
                         MediaKind: MediaKindClassifier.Classify(ToInt(d["MediaType"]), ToInt(d["BusType"])),
                         SizeBytes: Convert.ToInt64(d["Size"] ?? 0UL),
                         Health: MediaKindClassifier.ClassifyHealth(ToInt(d["HealthStatus"], 5)),
-                        FirmwareVersion: (d["FirmwareVersion"] as string)?.Trim());
+                        FirmwareVersion: (d["FirmwareVersion"] as string)?.Trim(),
+                        SerialNumber: (d["SerialNumber"] as string)?.Trim());
                 }
             }
         }

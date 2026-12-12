@@ -1,0 +1,206 @@
+<UserControl x:Class="PCHealth.App.Views.DriveHealthView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:PCHealth.App.Controls"
+             xmlns:vm="clr-namespace:PCHealth.App.ViewModels">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <DataTemplate x:Key="FindingTemplate">
+            <Grid Margin="0,6,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding Severity}" VerticalAlignment="Top" Margin="0,5,0,0" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Explanation}" Style="{StaticResource Secondary}" Margin="0,2,0,0" />
+                    <TextBlock TextWrapping="Wrap" Margin="0,2,0,0">
+                        <Run Text="What to do: " FontWeight="SemiBold" /><Run Text="{Binding Action, Mode=OneWay}" />
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- One "label ● value" status line (maintenance checks). -->
+        <Style x:Key="CheckLabel" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Width" Value="190" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,16,24,24">
+
+            <!-- Header -->
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding LastFullReadText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
+                    <Button Command="{Binding ReadFullCommand}"
+                            ToolTip="Starts PC Health's helper with administrator permission (Windows will ask) to read detailed SMART counters. Read-only.">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7EF;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,2,8,0" />
+                            <TextBlock Text="Read full SMART data" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <TextBlock Text="Drive health" FontSize="28" FontWeight="SemiBold" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0"
+                       Text="What each drive reports about itself. Read-only. Live data needs no admin; detailed SATA counters need a one-off permission prompt." />
+
+            <!-- Status of the last full read -->
+            <Border Style="{StaticResource StatusPill}" Tag="{Binding StatusKind}" CornerRadius="6" Padding="12,8" Margin="0,12,0,0">
+                <Border.Visibility>
+                    <Binding Path="StatusMessage">
+                        <Binding.Converter><vm:NullToCollapsedConverter /></Binding.Converter>
+                    </Binding>
+                </Border.Visibility>
+                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+            </Border>
+
+            <!-- Per-disk cards -->
+            <ItemsControl ItemsSource="{Binding Disks}" Margin="0,8,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border x:Name="Card" Style="{StaticResource Card}" Margin="0,8,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource StatusPill}" Tag="{Binding Severity}" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding Severity}" Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Border Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="4" Padding="6,1" Margin="10,0,0,0"
+                                                VerticalAlignment="Center" Visibility="{Binding HoldsWindows, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="WINDOWS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                                        </Border>
+                                    </StackPanel>
+                                </DockPanel>
+                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Secondary}" Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding SourceText}" Style="{StaticResource Caption}" Margin="0,2,0,12" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="24" />
+                                        <ColumnDefinition Width="320" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Readings -->
+                                    <ItemsControl ItemsSource="{Binding Metrics}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,3" ToolTip="{Binding Tip}" Background="Transparent">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="18" />
+                                                        <ColumnDefinition Width="200" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding Kind}" Width="8" Height="8" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Label}" Style="{StaticResource Secondary}" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Value}" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Temperature trend -->
+                                    <StackPanel Grid.Column="2" Visibility="{Binding HasTemperature, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Temperature, last 30 days" FontWeight="SemiBold" />
+                                        <controls:Sparkline Values="{Binding TemperatureValues}" Maximum="{Binding TemperatureMax}"
+                                                            Visibility="{Binding HasTemperatureTrend, Converter={StaticResource BoolToVis}}"
+                                                            Capacity="{Binding TemperatureValues.Count}" Height="60" Margin="0,6,0,4"
+                                                            Stroke="{DynamicResource AccentFillColorDefaultBrush}" />
+                                        <TextBlock Text="{Binding TemperatureTrendText}" Style="{StaticResource Caption}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Visibility="{Binding HasFindings, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0">
+                                    <Separator Margin="0,0,0,8" />
+                                    <ItemsControl ItemsSource="{Binding Findings}" ItemTemplate="{StaticResource FindingTemplate}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding HoldsWindows}" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Windows maintenance settings -->
+            <TextBlock Text="Windows drive maintenance" Style="{StaticResource SectionHeader}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding TrimKind}" Margin="0,4,10,0" VerticalAlignment="Top" />
+                        <TextBlock Text="TRIM for SSDs" Style="{StaticResource CheckLabel}" />
+                        <TextBlock Text="{Binding TrimText}" TextWrapping="Wrap" MaxWidth="700" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding ScheduleKind}" Margin="0,4,10,0" VerticalAlignment="Top" />
+                        <TextBlock Text="Optimize Drives schedule" Style="{StaticResource CheckLabel}" />
+                        <TextBlock Text="{Binding ScheduleText}" TextWrapping="Wrap" MaxWidth="700" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Margin="20,10,0,0"
+                               Text="SSDs should be retrimmed, never defragmented; hard drives should be defragmented. Windows' Optimize Drives does the right thing for each type automatically." />
+                </StackPanel>
+            </Border>
+
+            <!-- Placement advisor -->
+            <TextBlock Text="Where Windows lives" Style="{StaticResource SectionHeader}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <StackPanel Visibility="{Binding HasPlacement, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Style="{StaticResource StatusDot}" Tag="Info" Fill="{DynamicResource AccentFillColorDefaultBrush}" Margin="0,0,10,0" />
+                            <TextBlock Text="{Binding PlacementTitle}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding PlacementExplanation}" Style="{StaticResource Secondary}" Margin="20,6,0,0" />
+
+                        <TextBlock Text="How to move Windows (step by step)" FontWeight="SemiBold" Margin="20,14,0,4" />
+                        <ItemsControl ItemsSource="{Binding PlacementSteps}" Margin="20,0,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,3" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <WrapPanel Margin="20,12,0,0">
+                            <Button Command="{Binding OpenLinkCommand}" CommandParameter="{x:Static vm:DriveHealthViewModel.SamsungToolsUrl}"
+                                    Content="Samsung SSD tools (official site)" Margin="0,0,8,0"
+                                    Visibility="{Binding PlacementIsSamsung, Converter={StaticResource BoolToVis}}" />
+                            <Button Command="{Binding OpenLinkCommand}" CommandParameter="{x:Static vm:DriveHealthViewModel.WindowsDownloadUrl}"
+                                    Content="Windows 11 download (Microsoft)" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Caption}" Margin="20,10,0,0"
+                                   Text="PC Health will never clone, partition, or move Windows itself. These steps are for you to follow when you're ready; links open in your browser." />
+                    </StackPanel>
+                    <TextBlock Text="{Binding NoPlacementText}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasPlacement}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

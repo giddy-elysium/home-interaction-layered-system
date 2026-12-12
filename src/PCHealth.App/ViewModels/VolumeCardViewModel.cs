@@ -9,7 +9,7 @@ namespace PCHealth.App.ViewModels;
 
 public sealed class VolumeCardViewModel
 {
-    public VolumeCardViewModel(SpaceAssessment assessment, HealthSettings settings)
+    public VolumeCardViewModel(SpaceAssessment assessment, HealthSettings settings, Core.Monitoring.DiskStatus? disk = null)
     {
         var v = assessment.Volume;
         var c = CultureInfo.CurrentCulture;
@@ -39,11 +39,27 @@ public sealed class VolumeCardViewModel
             DiskHealth.Unhealthy => ("Drive unhealthy", "Critical"),
             _ => ("Health unknown", "Unknown"),
         };
+        // SMART findings can be worse than Windows' own summary.
+        if (disk?.Assessment.Severity is Core.Rules.Severity.Warning or Core.Rules.Severity.Critical)
+            (HealthText, HealthKind) = disk.Assessment.Severity == Core.Rules.Severity.Critical
+                ? ("Drive problem", "Critical")
+                : ("Drive warning", "Warning");
 
-        // Windows only exposes drive temperature to administrator processes.
-        TemperatureText = "Temp: n/a";
-        TemperatureTip = "Windows only shares drive temperature with admin processes. " +
-                         "The Drive health screen (Phase 2) will collect it through a small elevated helper.";
+        if (disk?.Current.TemperatureC is int tempC)
+        {
+            var limits = disk.Assessment.EffectiveTemperatureLimits;
+            TemperatureText = $"{tempC} °C";
+            TemperatureKind = tempC >= limits.CriticalC ? "Critical" : tempC >= limits.WarnC ? "Warning" : "Ok";
+            TemperatureTip = $"Drive temperature. Comfortable below {limits.WarnC} °C; too hot at {limits.CriticalC} °C.";
+        }
+        else
+        {
+            TemperatureText = "Temp: n/a";
+            TemperatureKind = "Unknown";
+            TemperatureTip = disk?.Current.IsFull == true || disk?.LastFullReadAt is not null
+                ? "This drive doesn't report its temperature to Windows."
+                : "This drive only shares its temperature with administrator programs. Use \"Read full SMART data\" on the Drive health screen.";
+        }
 
         var t = SpaceRule.ThresholdsFor(v, settings);
         TargetText = v.IsBoot
@@ -68,6 +84,7 @@ public sealed class VolumeCardViewModel
     public string HealthText { get; }
     public string HealthKind { get; }
     public string TemperatureText { get; }
+    public string TemperatureKind { get; }
     public string TemperatureTip { get; }
     public string TargetText { get; }
     public string Explanation { get; }

@@ -14,6 +14,8 @@
   <ItemGroup>
     <ProjectReference Include="..\PCHealth.Core\PCHealth.Core.csproj" />
     <ProjectReference Include="..\PCHealth.Platform\PCHealth.Platform.csproj" />
+    <ProjectReference Include="..\PCHealth.Data\PCHealth.Data.csproj" />
+    <ProjectReference Include="..\PCHealth.Helper\PCHealth.Helper.csproj" />
   </ItemGroup>
 
   <ItemGroup>

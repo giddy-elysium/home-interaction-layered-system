@@ -133,7 +133,8 @@
                                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                                     <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding HealthKind}" Width="8" Height="8" Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding HealthText}" Style="{StaticResource Caption}" Margin="0,0,16,0"
-                                               ToolTip="Overall status Windows reports for the physical drive. Detailed SMART data comes in Phase 2." />
+                                               ToolTip="Overall drive health. See the Drive health screen for details." />
+                                    <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding TemperatureKind}" Width="8" Height="8" Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding TemperatureText}" Style="{StaticResource Caption}"
                                                ToolTip="{Binding TemperatureTip}" />
                                 </StackPanel>

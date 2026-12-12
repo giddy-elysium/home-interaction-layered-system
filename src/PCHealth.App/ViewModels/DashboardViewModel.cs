@@ -3,11 +3,10 @@ using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCHealth.App.Services;
 using PCHealth.Core;
 using PCHealth.Core.Formatting;
-using PCHealth.Core.Models;
 using PCHealth.Core.Rules;
-using PCHealth.Core.Settings;
 
 namespace PCHealth.App.ViewModels;
 
@@ -17,25 +16,20 @@ public sealed record RecommendationItem(string Severity, string Title, string Ex
 public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 {
     private static readonly TimeSpan PerfInterval = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan DriveInterval = TimeSpan.FromMinutes(1);
 
-    private readonly IDriveDetector _detector;
+    private readonly MonitorService _monitor;
     private readonly IPerfSampler _sampler;
-    private readonly HealthSettings _settings;
     private readonly DispatcherTimer _perfTimer;
-    private readonly DispatcherTimer _driveTimer;
     private bool _sampling;
 
-    public DashboardViewModel(IDriveDetector detector, IPerfSampler sampler, HealthSettings settings)
+    public DashboardViewModel(MonitorService monitor, IPerfSampler sampler)
     {
-        _detector = detector;
+        _monitor = monitor;
         _sampler = sampler;
-        _settings = settings;
+        _monitor.Updated += (_, _) => Apply();
 
         _perfTimer = new DispatcherTimer { Interval = PerfInterval };
         _perfTimer.Tick += async (_, _) => await SamplePerfAsync();
-        _driveTimer = new DispatcherTimer { Interval = DriveInterval };
-        _driveTimer.Tick += async (_, _) => await RefreshAsync();
     }
 
     public ObservableCollection<VolumeCardViewModel> Volumes { get; } = [];
@@ -65,47 +59,39 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string? _errorText;
 
-    public void Start()
-    {
-        _ = RefreshAsync();
-        _perfTimer.Start();
-        _driveTimer.Start();
-    }
+    public void Start() => _perfTimer.Start();
 
     [RelayCommand]
-    private async Task RefreshAsync()
-    {
-        try
-        {
-            var volumes = await _detector.DetectAsync();
-            var report = HealthScorer.Evaluate(volumes, _settings);
-            Apply(report);
-            ErrorText = null;
-        }
-        catch (Exception ex)
-        {
-            ErrorText = $"Couldn't read drive information: {ex.Message}. Click Refresh to try again.";
-        }
-        LastUpdatedText = "Drives checked at " + DateTime.Now.ToString("t", CultureInfo.CurrentCulture);
-    }
+    private Task RefreshAsync() => _monitor.RefreshAsync();
 
-    private void Apply(HealthReport report)
+    private void Apply()
     {
+        ErrorText = _monitor.LastError is null ? null : _monitor.LastError + ". Click Refresh to try again.";
+        if (_monitor.State is not { } state) return;
+
+        var report = state.Report;
         Volumes.Clear();
-        foreach (var a in report.Volumes) Volumes.Add(new VolumeCardViewModel(a, _settings));
+        foreach (var a in report.Volumes)
+        {
+            var disk = state.Disks.FirstOrDefault(d => d.Disk.DiskNumber == a.Volume.Disk?.DiskNumber);
+            Volumes.Add(new VolumeCardViewModel(a, _monitor.Settings, disk));
+        }
 
         TopActions.Clear();
         foreach (var r in report.TopActions)
             TopActions.Add(new RecommendationItem(r.Severity.ToString(), r.Title, r.Explanation, r.Action));
         HasNoActions = TopActions.Count == 0;
 
+        int problems = report.Recommendations.Count(r => r.Severity >= Severity.Warning);
+        int tips = report.Recommendations.Count(r => r.Severity == Severity.Info);
         OverallKind = report.Overall.ToString();
         (OverallText, OverallSummary) = report.Overall switch
         {
-            OverallHealth.Good => ("Good", "Everything checked so far looks fine."),
-            OverallHealth.NeedsAttention => ("Needs attention", Plural(report.Recommendations.Count, "thing") + " to look at soon. Nothing urgent."),
-            _ => ("Problem", Plural(report.Recommendations.Count, "issue") + " found, at least one needs action now."),
+            OverallHealth.Good => ("Good", tips == 0 ? "Everything checked so far looks fine." : $"Nothing wrong. {Plural(tips, "suggestion")} below."),
+            OverallHealth.NeedsAttention => ("Needs attention", Plural(problems, "thing") + " to look at soon. Nothing urgent."),
+            _ => ("Problem", Plural(problems, "issue") + " found, at least one needs action now."),
         };
+        LastUpdatedText = "Drives checked at " + state.CheckedAt.LocalDateTime.ToString("t", CultureInfo.CurrentCulture);
     }
 
     private static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
@@ -134,9 +120,5 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        _perfTimer.Stop();
-        _driveTimer.Stop();
-    }
+    public void Dispose() => _perfTimer.Stop();
 }

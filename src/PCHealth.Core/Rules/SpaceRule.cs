@@ -5,9 +5,12 @@ using PCHealth.Core.Settings;
 
 namespace PCHealth.Core.Rules;
 
+/// <summary>Ordered: a higher value is more serious.</summary>
 public enum Severity
 {
     Ok,
+    /// <summary>Worth knowing (e.g. a suggestion); never makes the overall score worse.</summary>
+    Info,
     Warning,
     Critical,
 }
