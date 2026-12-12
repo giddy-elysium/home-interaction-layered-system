@@ -1,0 +1,162 @@
+<UserControl x:Class="PCHealth.App.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:PCHealth.App.Controls">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <!-- One live metric tile: name, value, detail, sparkline. -->
+        <DataTemplate x:Key="MetricTile">
+            <Border Style="{StaticResource Card}" Margin="0,0,12,0">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentText}" FontSize="20" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Margin="0,2,0,8" />
+                    <controls:Sparkline Values="{Binding Values}" Height="44"
+                                        Stroke="{DynamicResource AccentFillColorDefaultBrush}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,16,24,24">
+
+            <!-- Header -->
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding LastUpdatedText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <Button Content="Refresh" Command="{Binding RefreshCommand}"
+                            ToolTip="Check drives again now (they're also re-checked every minute)" />
+                </StackPanel>
+                <TextBlock Text="Dashboard" FontSize="28" FontWeight="SemiBold" />
+            </DockPanel>
+            <TextBlock Text="Read-only overview. Nothing on this screen changes your PC." Style="{StaticResource Caption}" Margin="0,2,0,0" />
+
+            <!-- Error banner -->
+            <Border Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" CornerRadius="6" Padding="12,8" Margin="0,12,0,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ErrorText}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" />
+            </Border>
+
+            <!-- Overall health + top actions -->
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Style="{StaticResource StatusPill}" Tag="{Binding OverallKind}" Padding="12,4" CornerRadius="14">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding OverallKind}" Width="12" Height="12" Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding OverallText}" FontSize="18" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding OverallSummary}" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    </StackPanel>
+
+                    <TextBlock Text="Top recommended actions" FontWeight="SemiBold" Margin="0,16,0,6" />
+                    <TextBlock Text="Nothing needs your attention right now." Style="{StaticResource Secondary}"
+                               Visibility="{Binding HasNoActions, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl ItemsSource="{Binding TopActions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,6,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="22" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding Severity}" VerticalAlignment="Top" Margin="0,5,0,0" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Explanation}" Style="{StaticResource Secondary}" Margin="0,2,0,0" />
+                                        <TextBlock TextWrapping="Wrap" Margin="0,2,0,0">
+                                            <Run Text="What to do: " FontWeight="SemiBold" /><Run Text="{Binding Action, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Volume cards -->
+            <TextBlock Text="Drives" Style="{StaticResource SectionHeader}" />
+            <ItemsControl ItemsSource="{Binding Volumes}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border x:Name="Card" Style="{StaticResource Card}" Width="440" Margin="0,0,12,12"
+                                ToolTip="{Binding Explanation}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource StatusPill}" Tag="{Binding Severity}" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SpaceStatus}" FontSize="12" FontWeight="SemiBold" />
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Border Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="4" Padding="6,1" Margin="10,0,0,0"
+                                                VerticalAlignment="Center" Visibility="{Binding IsBoot, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="Windows is installed on this drive">
+                                            <TextBlock Text="WINDOWS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                                        </Border>
+                                    </StackPanel>
+                                </DockPanel>
+                                <TextBlock Text="{Binding DiskLine}" Style="{StaticResource Secondary}" Margin="0,4,0,10" />
+
+                                <Grid Height="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="{Binding UsedWidth}" />
+                                        <ColumnDefinition Width="{Binding FreeWidth}" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.ColumnSpan="2" CornerRadius="4" Background="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                                    <Border Style="{StaticResource UsageFill}" Tag="{Binding Severity}" />
+                                </Grid>
+                                <TextBlock Text="{Binding UsageText}" Margin="0,6,0,0" />
+                                <TextBlock Text="{Binding TargetText}" Style="{StaticResource Caption}" Margin="0,2,0,0">
+                                    <TextBlock.Visibility>
+                                        <Binding Path="IsBoot" Converter="{StaticResource BoolToVis}" />
+                                    </TextBlock.Visibility>
+                                </TextBlock>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding HealthKind}" Width="8" Height="8" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding HealthText}" Style="{StaticResource Caption}" Margin="0,0,16,0"
+                                               ToolTip="Overall status Windows reports for the physical drive. Detailed SMART data comes in Phase 2." />
+                                    <TextBlock Text="{Binding TemperatureText}" Style="{StaticResource Caption}"
+                                               ToolTip="{Binding TemperatureTip}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsBoot}" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Live performance -->
+            <TextBlock Text="Live activity (last 60 seconds)" Style="{StaticResource SectionHeader}" Margin="0,12,0,10" />
+            <UniformGrid Columns="4" Margin="0,0,-12,0">
+                <ContentControl Content="{Binding Cpu}" ContentTemplate="{StaticResource MetricTile}" />
+                <ContentControl Content="{Binding Ram}" ContentTemplate="{StaticResource MetricTile}" />
+                <ContentControl Content="{Binding Disk}" ContentTemplate="{StaticResource MetricTile}" />
+                <ContentControl Content="{Binding Gpu}" ContentTemplate="{StaticResource MetricTile}" />
+            </UniformGrid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

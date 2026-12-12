@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PCHealth.App/PCHealth.App.csproj" />
+    <Project Path="src/PCHealth.Core/PCHealth.Core.csproj" />
+    <Project Path="src/PCHealth.Platform/PCHealth.Platform.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PCHealth.Core.Tests/PCHealth.Core.Tests.csproj" />
+  </Folder>
+</Solution>
