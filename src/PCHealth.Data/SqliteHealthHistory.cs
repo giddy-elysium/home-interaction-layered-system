@@ -10,74 +10,15 @@ namespace PCHealth.Data;
 /// </summary>
 public sealed class SqliteHealthHistory : IHealthHistory
 {
-    private const int SchemaVersion = 1;
-    private readonly string _connectionString;
+    private readonly Database _db;
 
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCHealth", "pchealth.db");
+    public static string DefaultPath => Database.DefaultPath;
 
-    public SqliteHealthHistory(string databasePath)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(databasePath))!);
-        _connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = databasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Pooling = false, // release the file when idle so it can be backed up or deleted
-        }.ToString();
-        Migrate();
-    }
+    public SqliteHealthHistory(string databasePath) : this(new Database(databasePath)) { }
 
-    private SqliteConnection Open()
-    {
-        var c = new SqliteConnection(_connectionString);
-        c.Open();
-        return c;
-    }
+    public SqliteHealthHistory(Database database) => _db = database;
 
-    private void Migrate()
-    {
-        using var c = Open();
-        long version = (long)(Scalar(c, "PRAGMA user_version") ?? 0L);
-        if (version >= SchemaVersion) return;
-
-        using var tx = c.BeginTransaction();
-        Exec(c, """
-            CREATE TABLE IF NOT EXISTS disk_snapshot (
-                id                       INTEGER PRIMARY KEY,
-                taken_unix_ms            INTEGER NOT NULL,
-                disk_key                 TEXT    NOT NULL,
-                disk_number              INTEGER NOT NULL,
-                model                    TEXT    NOT NULL,
-                media_kind               INTEGER NOT NULL,
-                is_full                  INTEGER NOT NULL,
-                temperature_c            INTEGER,
-                drive_warn_c             INTEGER,
-                drive_crit_c             INTEGER,
-                wear_pct                 INTEGER,
-                spare_pct                INTEGER,
-                spare_threshold_pct      INTEGER,
-                power_on_hours           INTEGER,
-                power_cycles             INTEGER,
-                unsafe_shutdowns         INTEGER,
-                read_errors_total        INTEGER,
-                read_errors_uncorrected  INTEGER,
-                write_errors_total       INTEGER,
-                write_errors_uncorrected INTEGER,
-                media_errors             INTEGER,
-                reallocated              INTEGER,
-                pending                  INTEGER,
-                uncorrectable            INTEGER,
-                crc_errors               INTEGER,
-                nvme_critical_warning    INTEGER,
-                smart_predicts_failure   INTEGER,
-                failing_attributes       TEXT
-            );
-            CREATE INDEX IF NOT EXISTS ix_disk_snapshot_key_time ON disk_snapshot (disk_key, taken_unix_ms);
-            """, tx);
-        Exec(c, $"PRAGMA user_version = {SchemaVersion}", tx);
-        tx.Commit();
-    }
+    private SqliteConnection Open() => _db.Open();
 
     private static readonly string[] Columns =
     [
@@ -216,20 +157,5 @@ public sealed class SqliteHealthHistory : IHealthHistory
             });
         }
         return list;
-    }
-
-    private static object? Scalar(SqliteConnection c, string sql)
-    {
-        using var cmd = c.CreateCommand();
-        cmd.CommandText = sql;
-        return cmd.ExecuteScalar();
-    }
-
-    private static void Exec(SqliteConnection c, string sql, SqliteTransaction tx)
-    {
-        using var cmd = c.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = sql;
-        cmd.ExecuteNonQuery();
     }
 }

@@ -9,5 +9,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/PCHealth.Core.Tests/PCHealth.Core.Tests.csproj" />
     <Project Path="tests/PCHealth.Data.Tests/PCHealth.Data.Tests.csproj" />
+    <Project Path="tests/PCHealth.Platform.Tests/PCHealth.Platform.Tests.csproj" />
   </Folder>
 </Solution>

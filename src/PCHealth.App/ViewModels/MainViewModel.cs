@@ -14,16 +14,16 @@ public sealed record NavItem(string Title, object? Page, string? ComingIn = null
 
 public sealed partial class MainViewModel : ObservableObject
 {
-    public MainViewModel(DashboardViewModel dashboard, DriveHealthViewModel driveHealth)
+    public MainViewModel(DashboardViewModel dashboard, DriveHealthViewModel driveHealth, SpaceViewModel space, ActivityViewModel activity)
     {
         Items =
         [
             new("Dashboard", dashboard),
             new("Drive health", driveHealth),
-            new("Space & cleanup", null, "Phase 3"),
+            new("Space & cleanup", space),
             new("Updates", null, "Phase 4"),
             new("Performance", null, "Phase 4"),
-            new("Activity", null, "Phase 3"),
+            new("Activity", activity),
         ];
         _selected = Items[0];
     }
@@ -32,4 +32,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private NavItem _selected;
+
+    partial void OnSelectedChanged(NavItem value)
+    {
+        if (value.Page is IActivatable a) _ = a.ActivateAsync();
+    }
 }

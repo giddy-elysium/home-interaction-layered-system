@@ -9,6 +9,8 @@
         <!-- Each page view model gets its view. -->
         <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><views:DashboardView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:DriveHealthViewModel}"><views:DriveHealthView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpaceViewModel}"><views:SpaceView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ActivityViewModel}"><views:ActivityView /></DataTemplate>
 
         <!-- Screens not built yet: dimmed, not selectable, with a "Coming in Phase N" tooltip. -->
         <Style x:Key="NavItemStyle" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">

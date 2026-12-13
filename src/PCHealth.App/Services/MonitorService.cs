@@ -4,6 +4,8 @@ using PCHealth.Core.Models;
 using PCHealth.Core.Monitoring;
 using PCHealth.Core.Rules;
 using PCHealth.Core.Settings;
+using PCHealth.Core.Space;
+using PCHealth.Platform.Space;
 
 namespace PCHealth.App.Services;
 
@@ -14,6 +16,8 @@ public sealed record SystemState(
     IReadOnlyList<DiskStatus> Disks,
     MaintenanceStatus? Maintenance,
     PlacementAdvice? Placement,
+    SystemFilesInfo? SystemFiles,
+    IReadOnlyList<SystemFileAdvice> SystemFileAdvice,
     DateTimeOffset CheckedAt);
 
 /// <summary>
@@ -29,19 +33,18 @@ public sealed class MonitorService : IDisposable
     private readonly IDriveDetector _detector;
     private readonly DriveHealthMonitor _health;
     private readonly IMaintenanceChecks _maintenanceChecks;
-    private readonly IElevatedHealthReader _elevated;
     private readonly DispatcherTimer _timer;
     private MaintenanceStatus? _maintenance;
     private DateTimeOffset _maintenanceCheckedAt = DateTimeOffset.MinValue;
+    private SystemFilesInfo? _systemFiles;
+    private DateTimeOffset _systemFilesCheckedAt = DateTimeOffset.MinValue;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public MonitorService(IDriveDetector detector, DriveHealthMonitor health, IMaintenanceChecks maintenance,
-        IElevatedHealthReader elevated, HealthSettings settings)
+    public MonitorService(IDriveDetector detector, DriveHealthMonitor health, IMaintenanceChecks maintenance, HealthSettings settings)
     {
         _detector = detector;
         _health = health;
         _maintenanceChecks = maintenance;
-        _elevated = elevated;
         Settings = settings;
         _timer = new DispatcherTimer { Interval = RefreshInterval };
         _timer.Tick += async (_, _) => await RefreshAsync();
@@ -80,24 +83,27 @@ public sealed class MonitorService : IDisposable
         }
     }
 
-    /// <summary>Runs the elevated helper (UAC prompt) for full SMART data. Call only after the user agreed.</summary>
-    public async Task<ElevatedHealthResult> ReadFullHealthAsync()
+    /// <summary>Stores full SMART snapshots the elevated helper read, and republishes.</summary>
+    public async Task RecordFullHealthAsync(IReadOnlyList<DiskHealthSnapshot> snapshots)
     {
-        var result = await _elevated.ReadFullAsync();
-        if (result.Outcome != ElevatedOutcome.Success) return result;
-
         await _gate.WaitAsync();
         try
         {
             var volumes = State?.Volumes ?? await _detector.DetectAsync();
-            var disks = await _health.RecordFullAsync(volumes, result.Snapshots, Settings);
+            var disks = await _health.RecordFullAsync(volumes, snapshots, Settings);
             await PublishAsync(volumes, disks);
         }
         finally
         {
             _gate.Release();
         }
-        return result;
+    }
+
+    /// <summary>Re-reads hibernation/pagefile settings on the next refresh (call after changing them).</summary>
+    public Task RefreshSystemFilesAsync()
+    {
+        _systemFilesCheckedAt = DateTimeOffset.MinValue;
+        return RefreshAsync();
     }
 
     private async Task PublishAsync(IReadOnlyList<VolumeInfo> volumes, IReadOnlyList<DiskStatus> disks)
@@ -116,9 +122,25 @@ public sealed class MonitorService : IDisposable
             }
         }
 
+        if (now - _systemFilesCheckedAt > MaintenanceInterval || _systemFiles is null)
+        {
+            try
+            {
+                _systemFiles = await SystemFilesReader.ReadAsync();
+                _systemFilesCheckedAt = now;
+            }
+            catch (Exception)
+            {
+                // Keep the last known value.
+            }
+        }
+        var fileAdvice = _systemFiles is null ? [] : SystemFilesAdvisor.Evaluate(_systemFiles, volumes, Settings);
+
         var placement = PlacementAdvisor.Evaluate(volumes);
         var extra = new List<Recommendation>(DriveHealthMonitor.ToRecommendations(disks));
         if (_maintenance is not null) extra.AddRange(MaintenanceRule.Evaluate(_maintenance, volumes));
+        if (volumes.FirstOrDefault(v => v.IsBoot) is { } bootVolume)
+            extra.AddRange(SystemFilesAdvisor.ToRecommendations(fileAdvice, bootVolume.DriveLetter));
         if (placement is not null)
         {
             extra.Add(new Recommendation(Severity.Info, placement.Title, placement.Explanation,
@@ -127,7 +149,7 @@ public sealed class MonitorService : IDisposable
         }
 
         var report = HealthScorer.Evaluate(volumes, Settings, extra);
-        State = new SystemState(volumes, report, disks, _maintenance, placement, now);
+        State = new SystemState(volumes, report, disks, _maintenance, placement, _systemFiles, fileAdvice, now);
         LastError = null;
         Updated?.Invoke(this, EventArgs.Empty);
     }

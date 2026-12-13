@@ -16,6 +16,7 @@ public partial class App : Application
     private PerfSampler? _sampler;
     private MonitorService? _monitor;
     private DashboardViewModel? _dashboard;
+    private ActionService? _actions;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -24,20 +25,26 @@ public partial class App : Application
 
         // Settings page arrives in Phase 6; until then the defaults from the spec apply.
         var settings = HealthSettings.Default;
-        var history = new SqliteHealthHistory(SqliteHealthHistory.DefaultPath);
+        var database = new Database(Database.DefaultPath);
+        var history = new SqliteHealthHistory(database);
+        _actions = new ActionService(new ElevatedSessionFactory(), new SqliteActivityLog(database), Confirm);
 
         _sampler = new PerfSampler();
         _monitor = new MonitorService(
             new WmiDriveDetector(),
             new DriveHealthMonitor(new DiskHealthReader(), history),
             new MaintenanceChecks(),
-            new ElevatedHelperClient(),
             settings);
 
         _dashboard = new DashboardViewModel(_monitor, _sampler);
-        var driveHealth = new DriveHealthViewModel(_monitor, Confirm);
+        var driveHealth = new DriveHealthViewModel(_monitor, _actions, Confirm);
+        var space = new SpaceViewModel(
+            new CleanupViewModel(_actions, _monitor, Confirm),
+            new SpaceScanViewModel(_monitor),
+            new SystemFilesViewModel(_monitor, _actions, Confirm));
+        var activity = new ActivityViewModel(_actions);
 
-        var window = new MainWindow { DataContext = new MainViewModel(_dashboard, driveHealth) };
+        var window = new MainWindow { DataContext = new MainViewModel(_dashboard, driveHealth, space, activity) };
         MainWindow = window;
         window.Show();
 
@@ -53,13 +60,14 @@ public partial class App : Application
         _dashboard?.Dispose();
         _monitor?.Dispose();
         _sampler?.Dispose();
+        if (_actions is { } actions) Task.Run(() => actions.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(6)); // tells the admin helper to exit
         base.OnExit(e);
     }
 
     private static void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         MessageBox.Show(
-            $"Something went wrong:\n\n{e.Exception.Message}\n\nPC Health only reads information, so nothing on your PC was changed.",
+            $"Something went wrong:\n\n{e.Exception.Message}\n\nCheck the Activity screen to see what was done before this happened.",
             "PC Health", MessageBoxButton.OK, MessageBoxImage.Warning);
         e.Handled = true;
     }

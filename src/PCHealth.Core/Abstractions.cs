@@ -28,12 +28,21 @@ public enum ElevatedOutcome
     Failed,
 }
 
-public sealed record ElevatedHealthResult(ElevatedOutcome Outcome, IReadOnlyList<DiskHealthSnapshot> Snapshots, string? Message = null);
-
-/// <summary>Reads full SMART / reliability data through the elevated helper (shows a UAC prompt).</summary>
-public interface IElevatedHealthReader
+/// <summary>An open connection to the elevated helper. One UAC prompt per session.</summary>
+public interface IElevatedSession : IAsyncDisposable
 {
-    Task<ElevatedHealthResult> ReadFullAsync(CancellationToken cancellationToken = default);
+    bool IsAlive { get; }
+
+    /// <summary>Runs one allow-listed request. Progress lines from the helper go to <paramref name="progress"/>.</summary>
+    Task<HelperResult> RunAsync(HelperRequest request, IProgress<string>? progress = null, CancellationToken cancellationToken = default);
+}
+
+public sealed record ElevatedStart(ElevatedOutcome Outcome, IElevatedSession? Session, string? Message = null);
+
+/// <summary>Starts the elevated helper (shows the UAC prompt).</summary>
+public interface IElevatedSessionFactory
+{
+    Task<ElevatedStart> StartAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>Stores disk health snapshots so trends and changes can be shown over weeks.</summary>

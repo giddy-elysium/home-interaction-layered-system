@@ -155,6 +155,53 @@
                     </StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Margin="20,10,0,0"
                                Text="SSDs should be retrimmed, never defragmented; hard drives should be defragmented. Windows' Optimize Drives does the right thing for each type automatically." />
+
+                    <TextBlock Text="Run a maintenance task now" FontWeight="SemiBold" Margin="0,16,0,4" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="These use Windows' own tools (defrag, chkdsk) and need administrator permission. PC Health only offers the right task for each type of drive." />
+                    <ItemsControl ItemsSource="{Binding MaintenanceVolumes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,4,0,4">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Content="Retrim" Margin="6,0,0,0" Command="{Binding RetrimCommand}"
+                                                Visibility="{Binding IsSsd, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="Tells the SSD which blocks are free (TRIM). Quick and safe." />
+                                        <Button Content="Analyze" Margin="6,0,0,0" Command="{Binding AnalyzeCommand}"
+                                                Visibility="{Binding IsHdd, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="Measures how fragmented the hard drive is. Changes nothing." />
+                                        <Button Content="Optimize" Margin="6,0,0,0" Command="{Binding OptimizeCommand}"
+                                                Visibility="{Binding IsHdd, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="Defragments the hard drive. Can take hours; can be cancelled." />
+                                        <Button Content="Check for errors" Margin="6,0,0,0" Command="{Binding ScanCommand}"
+                                                ToolTip="chkdsk /scan: checks the file system while you keep working. Read-only." />
+                                        <Button Content="Repair at restart" Margin="6,0,0,0" Command="{Binding ScheduleRepairCommand}"
+                                                ToolTip="Marks the drive so Windows checks and repairs it during the next restart." />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Letter}" FontWeight="SemiBold" Width="36" />
+                                        <TextBlock Text="{Binding Description}" Style="{StaticResource Secondary}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border Style="{StaticResource StatusPill}" Tag="{Binding MaintenanceKind}" CornerRadius="6" Padding="12,8" Margin="0,10,0,0">
+                        <Border.Visibility>
+                            <Binding Path="MaintenanceMessage">
+                                <Binding.Converter><vm:NullToCollapsedConverter /></Binding.Converter>
+                            </Binding>
+                        </Border.Visibility>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelMaintenanceCommand}" VerticalAlignment="Top"
+                                    Visibility="{Binding MaintenanceRunning, Converter={StaticResource BoolToVis}}" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding MaintenanceMessage}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding MaintenanceDetail}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
                 </StackPanel>
             </Border>
 

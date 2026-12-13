@@ -1,0 +1,306 @@
+<UserControl x:Class="PCHealth.App.Views.SpaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:PCHealth.App.ViewModels">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <vm:NullToCollapsedConverter x:Key="NullToCollapsed" />
+
+        <!-- One cleanup category: checkbox, name, size, description, optional warning and file list. -->
+        <DataTemplate x:Key="CategoryTemplate">
+            <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="0,10,0,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" MinWidth="0" Margin="0,0,8,0"
+                              AutomationProperties.Name="{Binding Name}" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Description}" Style="{StaticResource Secondary}" Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Foreground="{DynamicResource SystemFillColorCautionBrush}" FontWeight="SemiBold"
+                                   Visibility="{Binding Warning, Converter={StaticResource NullToCollapsed}}" />
+                        <TextBlock Text="{Binding DetailText}" Style="{StaticResource Caption}" Margin="0,4,0,0"
+                                   Visibility="{Binding DetailText, Converter={StaticResource NullToCollapsed}}" />
+                        <Expander Header="Show what would be removed" Margin="0,4,0,0" Padding="0"
+                                  Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl ItemsSource="{Binding TopItems}" Margin="8,4,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontWeight="SemiBold" Margin="16,0,0,0" VerticalAlignment="Top" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Status line used on each tab. -->
+        <Style x:Key="StatusBox" TargetType="Border" BasedOn="{StaticResource StatusPill}">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Margin" Value="0,12,0,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="24,16,24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="Space &amp; cleanup" FontSize="28" FontWeight="SemiBold" />
+            <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,8"
+                       Text="Everything is measured and shown before anything is removed. Personal folders (Documents, Desktop, Downloads, Pictures…) are never cleaned." />
+        </StackPanel>
+
+        <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTab}">
+
+            <!-- ============ Tab 1: Cleanup ============ -->
+            <TabItem Header="Cleanup" DataContext="{Binding Cleanup}">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="0,0,12,0">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Measure again" Command="{Binding MeasureCommand}" />
+                                <TextBlock Text="Your files" Style="{StaticResource SectionHeader}" Margin="0,4,0,0" />
+                            </DockPanel>
+                            <Border Style="{StaticResource Card}" Margin="0,8,0,0">
+                                <ItemsControl ItemsSource="{Binding UserCategories}" ItemTemplate="{StaticResource CategoryTemplate}" />
+                            </Border>
+
+                            <DockPanel Margin="0,16,0,0">
+                                <Button DockPanel.Dock="Right" Command="{Binding MeasureSystemCommand}"
+                                        ToolTip="Starts PC Health's helper with administrator permission (Windows will ask) to measure system folders. Measuring changes nothing.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE7EF;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,2,8,0" />
+                                        <TextBlock Text="Measure system items" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Text="System items (need administrator permission)" Style="{StaticResource SectionHeader}" Margin="0,4,0,0" />
+                            </DockPanel>
+                            <Border Style="{StaticResource Card}" Margin="0,8,0,0">
+                                <ItemsControl ItemsSource="{Binding SystemCategories}" ItemTemplate="{StaticResource CategoryTemplate}" />
+                            </Border>
+                            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,8"
+                                       Text="Browser passwords, cookies and history are never touched. To clear those, use the browser's own Settings → Privacy → Clear browsing data." />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <StackPanel Grid.Row="1">
+                        <Border Style="{StaticResource StatusBox}" Tag="{Binding StatusKind}"
+                                Visibility="{Binding StatusMessage, Converter={StaticResource NullToCollapsed}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding StatusMessage}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding StatusDetail}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Visibility="{Binding StatusDetail, Converter={StaticResource NullToCollapsed}}" />
+                            </StackPanel>
+                        </Border>
+                        <DockPanel Margin="0,12,0,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Stop" Command="{Binding CancelCommand}" Margin="0,0,8,0"
+                                        Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}" />
+                                <Button Content="Clean selected…" Command="{Binding CleanSelectedCommand}" Style="{DynamicResource AccentButtonStyle}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding SelectedTotalText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Tab 2: What's using space ============ -->
+            <TabItem Header="What's using space" DataContext="{Binding Scan}">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Scan" Command="{Binding ScanCommand}" Style="{DynamicResource AccentButtonStyle}" Margin="8,0,0,0" />
+                            <Button Content="Stop" Command="{Binding CancelScanCommand}" Margin="8,0,0,0"
+                                    Visibility="{Binding Scanning, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                        <ComboBox ItemsSource="{Binding Drives}" SelectedItem="{Binding SelectedDrive}" MinWidth="320" HorizontalAlignment="Left"
+                                  AutomationProperties.Name="Drive to scan" />
+                    </DockPanel>
+                    <StackPanel Grid.Row="1">
+                        <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   Visibility="{Binding ProgressText, Converter={StaticResource NullToCollapsed}}" />
+                        <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding SummaryText, Converter={StaticResource NullToCollapsed}}" />
+                        <TextBlock Text="{Binding NoteText}" Style="{StaticResource Caption}" Margin="0,4,0,0"
+                                   Visibility="{Binding NoteText, Converter={StaticResource NullToCollapsed}}" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
+                                   Text="Pick a drive and choose Scan. It only reads, and you can stop it at any time."
+                                   Visibility="{Binding ShowHint, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+
+                    <Grid Grid.Row="2" Margin="0,12,0,0" Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Folders, largest first; double-click (or Open) to go inside -->
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Left" Content="↑ Up" Command="{Binding UpCommand}" IsEnabled="{Binding CanGoUp}" Margin="0,0,8,0" />
+                                <Button DockPanel.Dock="Right" Content="Open in File Explorer" Command="{Binding ShowInExplorerCommand}" CommandParameter="{Binding CurrentPath}" />
+                                <TextBlock Text="{Binding CurrentPath}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                            </DockPanel>
+                            <ListView x:Name="FolderList" ItemsSource="{Binding Folders}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="FolderList_MouseDoubleClick"
+                                      KeyDown="FolderList_KeyDown" AutomationProperties.Name="Folders, largest first">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="120" />
+                                                <ColumnDefinition Width="80" />
+                                                <ColumnDefinition Width="100" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,2,8,0"
+                                                           Visibility="{Binding CanOpen, Converter={StaticResource BoolToVis}}" />
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <ProgressBar Grid.Column="1" Value="{Binding Percent, Mode=OneWay}" Maximum="100" Height="6" Margin="8,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontWeight="SemiBold" TextAlignment="Right" />
+                                            <TextBlock Grid.Column="3" Text="{Binding FilesText}" Style="{StaticResource Caption}" TextAlignment="Right" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </DockPanel>
+
+                        <!-- Largest files -->
+                        <DockPanel Grid.Column="2">
+                            <TextBlock DockPanel.Dock="Top" Text="Largest files on this drive" FontWeight="SemiBold" Margin="0,6,0,8" />
+                            <ListView ItemsSource="{Binding LargestFiles}" AutomationProperties.Name="Largest files" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Path}" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,2,0,2" ToolTip="{Binding Path}">
+                                            <Button DockPanel.Dock="Right" Content="Show" Padding="8,2" Margin="8,0,0,0"
+                                                    Command="{Binding DataContext.ShowInExplorerCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                    CommandParameter="{Binding Path}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </DockPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Tab 3: Big system files & moving ============ -->
+            <TabItem Header="Big system files &amp; moving" DataContext="{Binding SystemFiles}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,8,12,8">
+                        <Border Style="{StaticResource Card}">
+                            <ItemsControl ItemsSource="{Binding Facts}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" Margin="0,2,0,2" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding Cards}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Style="{StaticResource StatusDot}" Tag="{Binding Severity}" Margin="0,0,10,0" />
+                                                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Margin="20,6,0,0" />
+                                            <ItemsControl ItemsSource="{Binding Options}" Margin="20,8,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,6,0,0">
+                                                            <Button DockPanel.Dock="Left" Content="{Binding Label}" Command="{Binding Command}" MinWidth="220" Margin="0,0,12,0" VerticalAlignment="Top" />
+                                                            <TextBlock Text="{Binding Effect}" Style="{StaticResource Secondary}" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Style="{StaticResource StatusBox}" Tag="{Binding StatusKind}"
+                                Visibility="{Binding StatusMessage, Converter={StaticResource NullToCollapsed}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding StatusMessage}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding StatusDetail}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Visibility="{Binding StatusDetail, Converter={StaticResource NullToCollapsed}}" />
+                            </StackPanel>
+                        </Border>
+
+                        <DockPanel Margin="0,4,0,0">
+                            <Button DockPanel.Dock="Right" Content="Look again" Command="{Binding FindRelocationsCommand}" VerticalAlignment="Bottom" />
+                            <TextBlock Text="Move this off the Windows drive" Style="{StaticResource SectionHeader}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding RelocationText}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                        <ItemsControl ItemsSource="{Binding Relocations}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="Open folder"
+                                                        Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding Path}" />
+                                                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Why}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                            <ItemsControl ItemsSource="{Binding Steps}" Margin="0,8,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2,0,2" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>
